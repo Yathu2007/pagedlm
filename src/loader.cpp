@@ -64,4 +64,22 @@ void unmap_file(MappedFile& f) {
     f.size = 0;
 }
 
+bool read_header(const MappedFile& f, Header& h) {
+    std::memcpy(&h, f.base, sizeof h);
+
+    if (memcmp(h.magic, "PGLM", 4) != 0) {
+        fprintf(stderr, "bad magic: expected PGLM, got %.4s\n", h.magic);
+        return false;
+    } else if (h.version != 1) {
+        fprintf(stderr, "unsupported version: expected 1, got %u\n", h.version);
+        return false;
+    } else if (h.dtype != 0) {
+        fprintf(stderr, "unsupported dtype: expected 0 (FP32), got %u\n", h.dtype);
+        return false;
+    }
+
+    return true;
+}
+
+
 }
