@@ -16,6 +16,6 @@ endif()
 
 find_package(CUDAToolkit REQUIRED)
 
-add_executable(pagedlm src/main.cpp)
+add_executable(pagedlm src/main.cpp src/loader.cpp)
 target_compile_options(pagedlm PRIVATE
   $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>)
