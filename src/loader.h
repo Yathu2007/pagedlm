@@ -12,5 +12,7 @@ struct MappedFile {
 
 MappedFile map_file(const char* path);
 
+void unmap_file(MappedFile& f);
+
 }
 

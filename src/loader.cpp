@@ -55,4 +55,13 @@ MappedFile map_file(const char* path) {
     return file;
 }
 
+void unmap_file(MappedFile& f) {
+    if (f.base != nullptr) {
+        munmap((void *)f.base, f.size);
+    }
+
+    f.base = nullptr;
+    f.size = 0;
+}
+
 }
