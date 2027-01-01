@@ -21,6 +21,11 @@ int main(int argc, char** argv) {
                 h.version, h.arch, h.dtype, h.n_tensors, h.n_layer, h.n_head, h.n_kv_head,
                 h.d_model, h.d_ff, h.vocab_size, h.max_seq_len, h.tied_embeddings, h.norm_eps);
 
+    if (!pagedlm::validate_index(f, h)) { pagedlm::unmap_file(f); return 1; }
+
+    std::printf("index OK: %u tensors, data starts at %llu\n",
+                h.n_tensors, (unsigned long long)pagedlm::data_start(h));
+
     pagedlm::unmap_file(f);
 
     return 0;

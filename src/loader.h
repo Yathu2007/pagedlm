@@ -67,5 +67,10 @@ void unmap_file(MappedFile& f);
 
 bool read_header(const MappedFile& f, Header& h);
 
+// Where tensor data begins: end of the index, rounded up to a multiple of 64.
+uint64_t data_start(const Header& h);
+
+bool validate_index(const MappedFile& f, const Header& h);
+
 }
 
