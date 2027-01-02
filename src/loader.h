@@ -72,5 +72,7 @@ uint64_t data_start(const Header& h);
 
 bool validate_index(const MappedFile& f, const Header& h);
 
+bool check_shapes(const MappedFile& f, const Header& h);
+
 }
 

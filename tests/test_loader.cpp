@@ -21,6 +21,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 using pagedlm::Header;
@@ -53,12 +54,12 @@ Header get_header() {
 
 void put_header(const Header& h) { std::memcpy(g_base, &h, sizeof h); }
 
-// Same sequence as main: header first, then the index.
+// Same sequence as main: header, then the index, then the shapes against the config.
 bool run_loader() {
     MappedFile f{g_base, g_size};
     Header h;
     if (!pagedlm::read_header(f, h)) return false;
-    return pagedlm::validate_index(f, h);
+    return pagedlm::validate_index(f, h) && pagedlm::check_shapes(f, h);
 }
 
 // Runs the loader with fd 2 redirected to a temp file and returns what it printed.
@@ -213,6 +214,50 @@ int main(int argc, char** argv) {
         {"2b: offset near 2^64 (subtraction would wrap without the first half)",
          [last] { IndexEntry e = get_entry(last); e.byte_offset = 0xFFFFFFFFFFFFFFC0ull; put_entry(last, e); },
          {"entry 147 ", "offset 18446744073709551552", "runs past file size"}},
+
+        // --- check_shapes: every file below is self-consistent, so validate_index accepts it ---
+        {"arch 2", [] { Header h = get_header(); h.arch = 2; put_header(h); }, {"only applies to GPT-2"}},
+        {"n_layer 11 with 148 tensors",
+         [] { Header h = get_header(); h.n_layer = 11; put_header(h); },
+         {"mismatch between n_layer and n_tensors"}},
+        {"n_tensors 147 with 12 layers",
+         [] { Header h = get_header(); h.n_tensors = 147; put_header(h); },
+         {"mismatch between n_layer and n_tensors"}},
+        {"header vocab_size wrong",
+         [] { Header h = get_header(); h.vocab_size = 50304; put_header(h); },
+         {"tensor 0 ", "50304", "50257"}},
+        {"header d_model 1024",
+         [] { Header h = get_header(); h.d_model = 1024; put_header(h); },
+         {"tensor 0 ", "1024", "768"}},
+        {"header max_seq_len wrong",
+         [] { Header h = get_header(); h.max_seq_len = 2048; put_header(h); },
+         {"tensor 1 ", "2048", "1024"}},
+        {"S3: header d_ff 2048",
+         [] { Header h = get_header(); h.d_ff = 2048; put_header(h); },
+         {"tensor 10 ", "2048", "3072"}},
+        {"S4: ln1.weight and ln1.bias names swapped (same shape)",
+         [] {
+             IndexEntry a = get_entry(2), b = get_entry(3);
+             std::swap(a.name, b.name);
+             put_entry(2, a); put_entry(3, b);
+         },
+         {"must be layers.0.ln1.weight", "saw layers.0.ln1.bias"}},
+        {"S2: entry 4 qkv.weight not transposed",
+         [] { IndexEntry e = get_entry(4); std::swap(e.shape[0], e.shape[1]); put_entry(4, e); },
+         {"tensor 4 ", "2304", "768"}},
+        {"entry 2 is [768, 1] instead of [768]",
+         [] { IndexEntry e = get_entry(2); e.ndim = 2; e.shape[1] = 1; put_entry(2, e); },
+         {"dimensions of tensor 2 "}},
+        {"entry 4 second dim wrong, first dim right",
+         [] {
+             IndexEntry e = get_entry(4);
+             e.shape[1] = 767; e.byte_size = 2304ull * 767 * 4;
+             put_entry(4, e);
+         },
+         {"dimension 1 of tensor 4 ", "768", "767"}},
+        {"last entry has the wrong name",
+         [last] { IndexEntry e = get_entry(last); e.name[0] = 'X'; put_entry(last, e); },
+         {"must be final_ln.bias", "saw Xinal_ln.bias"}},
     };
 
     int failures = 0;

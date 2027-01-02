@@ -25,6 +25,11 @@ int main(int argc, char** argv) {
 
     std::printf("index OK: %u tensors, data starts at %llu\n",
                 h.n_tensors, (unsigned long long)pagedlm::data_start(h));
+    
+
+    if (!pagedlm::check_shapes(f, h)) { pagedlm::unmap_file(f); return 1; }
+
+    std::printf("shapes OK: %u tensors\n", h.n_tensors);
 
     pagedlm::unmap_file(f);
 
