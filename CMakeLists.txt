@@ -16,6 +16,22 @@ endif()
 
 find_package(CUDAToolkit REQUIRED)
 
-add_executable(pagedlm src/main.cpp src/loader.cpp)
-target_compile_options(pagedlm PRIVATE
-  $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>)
+set(PAGEDLM_WARNINGS $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>)
+
+# Loader code shared by the binary and the tests.
+add_library(pagedlm_core STATIC src/loader.cpp)
+target_include_directories(pagedlm_core PUBLIC src)
+target_compile_options(pagedlm_core PRIVATE ${PAGEDLM_WARNINGS})
+
+add_executable(pagedlm src/main.cpp)
+target_link_libraries(pagedlm PRIVATE pagedlm_core)
+target_compile_options(pagedlm PRIVATE ${PAGEDLM_WARNINGS})
+
+# Tests. Run with: ctest --test-dir build --output-on-failure
+enable_testing()
+add_executable(test_loader tests/test_loader.cpp)
+target_link_libraries(test_loader PRIVATE pagedlm_core)
+target_compile_options(test_loader PRIVATE ${PAGEDLM_WARNINGS})
+add_test(NAME loader_corruption
+         COMMAND test_loader ${CMAKE_SOURCE_DIR}/models/gpt2.bin)
+set_tests_properties(loader_corruption PROPERTIES SKIP_RETURN_CODE 77)
